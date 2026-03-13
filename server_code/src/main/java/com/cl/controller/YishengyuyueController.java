@@ -7,9 +7,15 @@ import java.util.*;
 import javax.servlet.http.HttpServletRequest;
 import java.io.IOException;
 
+import cn.hutool.core.date.DateField;
+import cn.hutool.core.date.DateTime;
+import cn.hutool.core.date.DateUtil;
+import com.cl.entity.JiuzhentongzhiEntity;
+import com.cl.service.JiuzhentongzhiService;
 import com.cl.utils.ValidatorUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,8 +44,9 @@ import com.cl.utils.CommonUtil;
 /**
  * 医生预约
  * 后端接口
- * @author 
- * @email 
+ *
+ * @author
+ * @email
  * @date 2025-03-27 15:44:15
  */
 @RestController
@@ -48,39 +55,29 @@ public class YishengyuyueController {
     @Autowired
     private YishengyuyueService yishengyuyueService;
 
-
-
-
-
-
-
+    @Autowired
+    private JiuzhentongzhiService jiuzhentongzhiService;
 
 
     /**
      * 后台列表
      */
     @RequestMapping("/page")
-    public R page(@RequestParam Map<String, Object> params,YishengyuyueEntity yishengyuyue,
-                                                                                                                                            HttpServletRequest request){
-                    String tableName = request.getSession().getAttribute("tableName").toString();
-                                                                        if(tableName.equals("yisheng")) {
-                    yishengyuyue.setYishengzhanghao((String)request.getSession().getAttribute("username"));
-                                    }
-                                                                                                                                        if(tableName.equals("yonghu")) {
-                    yishengyuyue.setZhanghao((String)request.getSession().getAttribute("username"));
-                                    }
-                                                                                                                                                                                EntityWrapper<YishengyuyueEntity> ew = new EntityWrapper<YishengyuyueEntity>();
-                                                                                                                                                                                                                        
-        
-        
+    public R page(@RequestParam Map<String, Object> params, YishengyuyueEntity yishengyuyue,
+                  HttpServletRequest request) {
+        String tableName = request.getSession().getAttribute("tableName").toString();
+        if (tableName.equals("yisheng")) {
+            yishengyuyue.setYishengzhanghao((String) request.getSession().getAttribute("username"));
+        }
+        if (tableName.equals("yonghu")) {
+            yishengyuyue.setZhanghao((String) request.getSession().getAttribute("username"));
+        }
+        EntityWrapper<YishengyuyueEntity> ew = new EntityWrapper<YishengyuyueEntity>();
+
+
         PageUtils page = yishengyuyueService.queryPage(params, MPUtil.sort(MPUtil.between(MPUtil.likeOrEq(ew, yishengyuyue), params), params));
         return R.ok().put("data", page);
     }
-
-
-
-
-
 
 
     /**
@@ -139,6 +136,32 @@ public class YishengyuyueController {
     }
     
 
+    /**
+     * 就诊通知
+     *
+     *
+     */
+    private void jizhentongzhi(YishengyuyueEntity yishengyuyue) {
+        // TODO 审核通过立即通知
+        if ("是".equals(yishengyuyue.getSfsh()) || "通知失败".equals(yishengyuyue.getSfsh())) {
+            //  预约成功
+            JiuzhentongzhiEntity jiuzhentongzhiEntity = new JiuzhentongzhiEntity();
+            jiuzhentongzhiEntity.setYishengzhanghao(yishengyuyue.getYishengzhanghao());
+            jiuzhentongzhiEntity.setDianhua(yishengyuyue.getDianhua());
+            // 没有修改前端的就诊时间，所以这里默认次日
+            jiuzhentongzhiEntity.setJiuzhenshijian(DateUtil.beginOfDay(DateUtil.tomorrow()));
+            jiuzhentongzhiEntity.setTongzhishijian(DateUtil.date());
+            jiuzhentongzhiEntity.setZhanghao(yishengyuyue.getZhanghao());
+            jiuzhentongzhiEntity.setShouji(yishengyuyue.getShouji());
+            jiuzhentongzhiEntity.setTongzhibianhao(String.valueOf(System.currentTimeMillis()));
+            jiuzhentongzhiService.insert(jiuzhentongzhiEntity);
+            // 修改预约表状态
+            YishengyuyueEntity tz = new YishengyuyueEntity();
+            tz.setId(yishengyuyue.getId());
+            tz.setSfsh("已通知");
+            yishengyuyueService.updateById(tz);
+        }
+    }
 
 
     /**
@@ -146,19 +169,19 @@ public class YishengyuyueController {
      */
     @RequestMapping("/save")
     @SysLog("新增医生预约")
-    public R save(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request){
-    	//ValidatorUtils.validateEntity(yishengyuyue);
+    public R save(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request) {
+        // ValidatorUtils.validateEntity(yishengyuyue);
         yishengyuyueService.insert(yishengyuyue);
         return R.ok();
     }
-    
+
     /**
      * 前端保存
      */
     @SysLog("新增医生预约")
     @RequestMapping("/add")
-    public R add(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request){
-    	//ValidatorUtils.validateEntity(yishengyuyue);
+    public R add(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request) {
+        // ValidatorUtils.validateEntity(yishengyuyue);
         yishengyuyueService.insert(yishengyuyue);
         return R.ok();
     }
@@ -171,10 +194,35 @@ public class YishengyuyueController {
     @RequestMapping("/update")
     @Transactional
     @SysLog("修改医生预约")
-    public R update(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request){
-        //ValidatorUtils.validateEntity(yishengyuyue);
-        yishengyuyueService.updateById(yishengyuyue);//全部更新
+    public R update(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request) {
+        // ValidatorUtils.validateEntity(yishengyuyue);
+        yishengyuyueService.updateById(yishengyuyue);// 全部更新
+        // 增加通知记录
+        try {
+            jizhentongzhi(yishengyuyue);
+        } catch (Exception e) {
+            // 修改预约表状态
+            YishengyuyueEntity tz = new YishengyuyueEntity();
+            tz.setId(yishengyuyue.getId());
+            tz.setSfsh("通知失败");
+            yishengyuyueService.updateById(tz);
+        }
         return R.ok();
+    }
+
+    /**
+     * 通知失败的任务定时任务重新通知
+     * 10分钟执行一次
+     * fixedRate：以上一次任务开始时间为基准，间隔固定时间执行
+     */
+    @Scheduled(fixedRate = 10 * 60 * 1000) // 单位：毫秒
+    public void fixedRateTask() {
+        Wrapper<YishengyuyueEntity> yishengyuyueEntityWrapper = new EntityWrapper<>();
+        yishengyuyueEntityWrapper.eq("sfsh", "通知失败");
+        List<YishengyuyueEntity> yishengyuyueEntities = yishengyuyueService.selectList(yishengyuyueEntityWrapper);
+        for (YishengyuyueEntity yishengyuyueEntity : yishengyuyueEntities) {
+            jizhentongzhi(yishengyuyueEntity);
+        }
     }
 
     /**
@@ -195,15 +243,12 @@ public class YishengyuyueController {
         return R.ok();
     }
 
-
-    
-
     /**
      * 删除
      */
     @RequestMapping("/delete")
     @SysLog("删除医生预约")
-    public R delete(@RequestBody Long[] ids){
+    public R delete(@RequestBody Long[] ids) {
         yishengyuyueService.deleteBatchIds(Arrays.asList(ids));
         return R.ok();
     }
@@ -218,7 +263,7 @@ public class YishengyuyueController {
      * （按值统计）
      */
     @RequestMapping("/value/{xColumnName}/{yColumnName}")
-    public R value(@PathVariable("yColumnName") String yColumnName, @PathVariable("xColumnName") String xColumnName,HttpServletRequest request) {
+    public R value(@PathVariable("yColumnName") String yColumnName, @PathVariable("xColumnName") String xColumnName, HttpServletRequest request) {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("xColumn", MPUtil.camelToSnake(xColumnName));
         params.put("yColumn", MPUtil.camelToSnake(yColumnName));
