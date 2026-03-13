@@ -142,7 +142,7 @@ public class YishengyuyueController {
      *
      */
     private void jizhentongzhi(YishengyuyueEntity yishengyuyue) {
-        // TODO 审核通过立即通知
+        // 审核通过立即通知
         if ("是".equals(yishengyuyue.getSfsh()) || "通知失败".equals(yishengyuyue.getSfsh())) {
             //  预约成功
             JiuzhentongzhiEntity jiuzhentongzhiEntity = new JiuzhentongzhiEntity();
